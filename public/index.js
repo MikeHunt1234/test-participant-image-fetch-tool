@@ -44,26 +44,48 @@ async function uploadFolder(files) {
 function displayResults(data) {
     resultsDiv.innerHTML = `
         <div class="summary">
-            <h3>Summary</h3>
-            <p>Total: ${data.summary.totalParticipants}</p>
-            <p>✅ With images: ${data.summary.participantsWithImages}</p>
-            <p>❌ Missing: ${data.summary.participantsWithoutImages}</p>
-        </div>
-        <h3>Participants</h3>
-        ${data.participants.map(p => `
-            <div class="participant-card">
-                ${p.hasImage ? 
-                    `<img src="${p.imageData}" alt="${p['Họ tên']}">` :
-                    `<div style="width:100px;height:100px;background:#f0f0f0;display:flex;align-items:center;justify-content:center">📷</div>`
-                }
-                <div>
-                    <p><strong>SBD:</strong> ${p.SBD}</p>
-                    <p><strong>Name:</strong> ${p['Họ tên']}</p>
-                    <p><strong>Account:</strong> ${p['Tài khoản']}</p>
-                    <p>${p.hasImage ? '✅ Has image' : '❌ No image'}</p>
+            <h3>📊 Summary</h3>
+            <div class="summary-stats">
+                <div class="stat">
+                    <div class="stat-label">Total Participants</div>
+                    <div class="stat-value">${data.summary.totalParticipants}</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">✅ With Images</div>
+                    <div class="stat-value stat-success">${data.summary.participantsWithImages}</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">❌ Missing Images</div>
+                    <div class="stat-value stat-error">${data.summary.participantsWithoutImages}</div>
                 </div>
             </div>
-        `).join('')}
+        </div>
+        <h3>👥 Participants (${data.participants.length})</h3>
+        <div class="participants-grid">
+            ${data.participants.map(p => `
+                <div class="participant-card ${p.hasImage ? 'has-image' : 'no-image'}">
+                    ${p.hasImage ? 
+                        `<img src="${p.imageData}" alt="${escapeHtml(p['Họ tên'])}">` :
+                        `<div class="no-image-placeholder">📷</div>`
+                    }
+                    <div class="participant-info">
+                        <p><strong>SBD:</strong> ${escapeHtml(p.SBD)}</p>
+                        <p><strong>Name:</strong> ${escapeHtml(p['Họ tên'])}</p>
+                        <p><strong>Account:</strong> ${escapeHtml(p['Tài khoản'])}</p>
+                        <span class="status-badge ${p.hasImage ? 'status-success' : 'status-error'}">
+                            ${p.hasImage ? '✓ Has image' : '✗ No image'}
+                        </span>
+                    </div>
+                </div>
+            `).join('')}
+        </div>
     `;
     resultsDiv.style.display = 'block';
+}
+
+// Helper function to prevent XSS
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
 }
