@@ -4,7 +4,9 @@ const loadingDiv = document.getElementById('loading');
 const errorDiv = document.getElementById('error');
 const resultsDiv = document.getElementById('results');
 
-// Auto-upload when folder is selected
+let totalFilesFound = 0;
+
+// Auto-upload when folder is selected (click method)
 folderInput.addEventListener('change', (e) => {
     const files = Array.from(e.target.files);
     if (files.length > 0) {
@@ -12,7 +14,7 @@ folderInput.addEventListener('change', (e) => {
     }
 });
 
-// Also support drag and drop
+// Drag and drop handler
 uploadArea.addEventListener('dragover', (e) => {
     e.preventDefault();
     uploadArea.classList.add('drag-over');
@@ -26,18 +28,32 @@ uploadArea.addEventListener('drop', async (e) => {
     e.preventDefault();
     uploadArea.classList.remove('drag-over');
     
+    totalFilesFound = 0; // Reset counter
+    
     const items = e.dataTransfer.items;
     const files = [];
     
-    for (const item of items) {
-        const entry = item.webkitGetAsEntry();
+    // Show loading message early
+    loadingDiv.style.display = 'block';
+    const loadingText = document.querySelector('#loading p');
+    if (loadingText) {
+        loadingText.textContent = 'Scanning folder structure...';
+    }
+    
+    // Process all dropped items
+    for (let i = 0; i < items.length; i++) {
+        const entry = items[i].webkitGetAsEntry();
         if (entry) {
             await traverseFileTree(entry, files);
         }
     }
     
     if (files.length > 0) {
-        uploadFolder(files);
+        await uploadFolder(files);
+    } else {
+        loadingDiv.style.display = 'none';
+        errorDiv.textContent = 'No files found in the dropped folder';
+        errorDiv.style.display = 'block';
     }
 });
 
@@ -52,26 +68,60 @@ async function traverseFileTree(entry, files, path = '') {
         return new Promise((resolve) => {
             entry.file((file) => {
                 file.relativePath = path + file.name;
+                file.webkitRelativePath = path + file.name;
                 files.push(file);
+                totalFilesFound++;
+                
+                // Update progress every 50 files
+                if (totalFilesFound % 50 === 0) {
+                    const loadingText = document.querySelector('#loading p');
+                    if (loadingText) {
+                        loadingText.textContent = `Processing folder... Found ${totalFilesFound} files so far`;
+                    }
+                }
+                
                 resolve();
             });
         });
     } else if (entry.isDirectory) {
         const reader = entry.createReader();
-        return new Promise((resolve) => {
-            reader.readEntries(async (entries) => {
-                for (const childEntry of entries) {
-                    await traverseFileTree(childEntry, files, path + entry.name + '/');
-                }
-                resolve();
+        
+        // Read all entries - need to handle batches
+        const readAllEntries = () => {
+            return new Promise((resolve, reject) => {
+                const entries = [];
+                
+                const readBatch = () => {
+                    reader.readEntries(async (batch) => {
+                        if (batch.length === 0) {
+                            // No more entries, resolve with all entries collected
+                            resolve(entries);
+                        } else {
+                            // Add this batch to our collection
+                            entries.push(...batch);
+                            // Read the next batch
+                            readBatch();
+                        }
+                    }, reject);
+                };
+                
+                readBatch();
             });
-        });
+        };
+        
+        const entries = await readAllEntries();
+        
+        for (const childEntry of entries) {
+            await traverseFileTree(childEntry, files, path + entry.name + '/');
+        }
     }
 }
 
 async function uploadFolder(files) {
     const formData = new FormData();
+    
     files.forEach(file => {
+        // Use the same logic for both upload methods
         const relativePath = file.relativePath || file.webkitRelativePath || file.name;
         formData.append('files', file, relativePath);
     });
