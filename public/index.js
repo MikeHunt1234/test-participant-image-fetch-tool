@@ -1,25 +1,86 @@
 const folderInput = document.getElementById('folderInput');
-const uploadBtn = document.getElementById('uploadBtn');
+const uploadArea = document.getElementById('uploadArea');
 const loadingDiv = document.getElementById('loading');
 const errorDiv = document.getElementById('error');
 const resultsDiv = document.getElementById('results');
 
-uploadBtn.addEventListener('click', () => {
-    const files = Array.from(folderInput.files);
-    if (files.length === 0) {
-        alert('Please select a folder first');
-        return;
+// Auto-upload when folder is selected
+folderInput.addEventListener('change', (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length > 0) {
+        uploadFolder(files);
     }
-    uploadFolder(files);
 });
+
+// Also support drag and drop
+uploadArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    uploadArea.classList.add('drag-over');
+});
+
+uploadArea.addEventListener('dragleave', () => {
+    uploadArea.classList.remove('drag-over');
+});
+
+uploadArea.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    uploadArea.classList.remove('drag-over');
+    
+    const items = e.dataTransfer.items;
+    const files = [];
+    
+    for (const item of items) {
+        const entry = item.webkitGetAsEntry();
+        if (entry) {
+            await traverseFileTree(entry, files);
+        }
+    }
+    
+    if (files.length > 0) {
+        uploadFolder(files);
+    }
+});
+
+// Make click on upload area trigger file selection
+uploadArea.addEventListener('click', () => {
+    folderInput.click();
+});
+
+// Recursively traverse folder structure for drag and drop
+async function traverseFileTree(entry, files, path = '') {
+    if (entry.isFile) {
+        return new Promise((resolve) => {
+            entry.file((file) => {
+                file.relativePath = path + file.name;
+                files.push(file);
+                resolve();
+            });
+        });
+    } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        return new Promise((resolve) => {
+            reader.readEntries(async (entries) => {
+                for (const childEntry of entries) {
+                    await traverseFileTree(childEntry, files, path + entry.name + '/');
+                }
+                resolve();
+            });
+        });
+    }
+}
 
 async function uploadFolder(files) {
     const formData = new FormData();
-    files.forEach(file => formData.append('files', file));
+    files.forEach(file => {
+        const relativePath = file.relativePath || file.webkitRelativePath || file.name;
+        formData.append('files', file, relativePath);
+    });
     
+    // Show loading and disable upload area
     loadingDiv.style.display = 'block';
     errorDiv.style.display = 'none';
     resultsDiv.style.display = 'none';
+    uploadArea.classList.add('processing');
     
     try {
         const response = await fetch('/api/upload-folder', {
@@ -38,6 +99,9 @@ async function uploadFolder(files) {
         errorDiv.style.display = 'block';
     } finally {
         loadingDiv.style.display = 'none';
+        uploadArea.classList.remove('processing');
+        // Reset file input so the same folder can be selected again
+        folderInput.value = '';
     }
 }
 
@@ -81,6 +145,9 @@ function displayResults(data) {
         </div>
     `;
     resultsDiv.style.display = 'block';
+    
+    // Scroll to results
+    resultsDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // Helper function to prevent XSS
