@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Participant Image Tool</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>📸 Participant Image Tool</h1>
+        
+        <div class="upload-area" id="uploadArea">
+            <p>📂 Drop folder here or click to select</p>
+            <input type="file" id="folderInput" webkitdirectory directory multiple>
+            <button id="uploadBtn">Upload Folder</button>
+        </div>
+        
+        <div id="loading" style="display:none">Processing...</div>
+        <div id="error" style="display:none" class="error"></div>
+        <div id="results" style="display:none"></div>
+    </div>
+    
+    <script src="index.js"></script>
+</body>
+</html>
