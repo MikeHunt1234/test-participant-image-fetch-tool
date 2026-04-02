@@ -4,26 +4,94 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Participant Image Tool</title>
-    <link rel="stylesheet" href="style.css">
+    
+    <!-- CSS Modules -->
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/upload.css">
+    <link rel="stylesheet" href="css/status.css">
+    <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body>
     <div class="container">
         <h1>📸 Participant Image Tool</h1>
         
-        <div class="upload-area" id="uploadArea">
-            <p>📂 Drop folder here or click to select</p>
-            <p class="small-text">Folder will be uploaded automatically</p>
-            <input type="file" id="folderInput" webkitdirectory directory multiple>
+        <!-- Notification Container -->
+        <div id="notificationContainer" class="notification-container"></div>
+        
+        <!-- Upload Section - Side by Side -->
+        <div class="upload-section">
+            <!-- Excel Upload Card -->
+            <div class="upload-card">
+                <h4>📊 Step 1: Excel File</h4>
+                <div class="upload-area" id="excelUploadArea">
+                    <div class="upload-icon">📊</div>
+                    <p>Drop Excel file here</p>
+                    <p class="small-text">or click to select</p>
+                    <p class="small-text">.xlsx, .xls supported</p>
+                    <input type="file" id="excelInput" accept=".xlsx,.xls">
+                </div>
+            </div>
+            
+            <!-- Folder Upload Card -->
+            <div class="upload-card">
+                <h4>📁 Step 2: Participant Folders</h4>
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📂</div>
+                    <p>Drop folder here</p>
+                    <p class="small-text">or click to select</p>
+                    <p class="small-text">HTML + images folder</p>
+                    <input type="file" id="folderInput" webkitdirectory directory multiple>
+                </div>
+            </div>
         </div>
         
-        <div id="loading" style="display:none">
-            <div class="spinner"></div>
-            <p>Processing folder...</p>
+        <!-- Status Bar - Compact -->
+        <div id="statusBar" class="status-bar">
+            <div class="status-info">
+                <div class="status-item">
+                    <span class="status-label">Excel:</span>
+                    <span id="excelName" class="status-value">Not loaded</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Total:</span>
+                    <span id="totalCount" class="status-value">0</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">✅ Matched:</span>
+                    <span id="matchedCount" class="status-value matched">0</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">❌ Missing:</span>
+                    <span id="missingCount" class="status-value missing">0</span>
+                </div>
+            </div>
+            <div class="progress-compact">
+                <div class="progress-bar">
+                    <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+                </div>
+                <div id="progressPercent" class="progress-percent">0%</div>
+            </div>
+            <div class="export-wrapper">
+                <button id="exportBtn" class="btn-primary" disabled>📥 Export Excel</button>
+            </div>
         </div>
-        <div id="error" style="display:none" class="error"></div>
-        <div id="results" style="display:none"></div>
+        
+        <!-- Folders List -->
+        <div id="foldersList" class="folders-list"></div>
+        
+        <!-- Loading State -->
+        <div id="loading" class="loading hidden">
+            <div class="spinner"></div>
+            <p>Processing...</p>
+        </div>
+        
+        <!-- Progress Section (hidden, kept for stats) -->
+        <div id="progressSection" class="progress-section hidden">
+            <div id="progressStats"></div>
+        </div>
     </div>
     
-    <script src="index.js"></script>
+    <script type="module" src="script/index.js"></script>
 </body>
 </html>

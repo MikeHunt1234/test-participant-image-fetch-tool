@@ -26,11 +26,12 @@ const storage = multer.diskStorage({
     }
 });
 
-// Configure multer
+// Configure multer with increased limits
 const upload = multer({ 
     storage: storage,
     limits: {
-        fileSize: 10 * 1024 * 1024 // 10MB limit per file
+        fileSize: 50 * 1024 * 1024, // 50MB per file
+        files: 1000 // Allow up to 1000 files per upload
     }
 });
 

@@ -3,9 +3,7 @@ const path = require('path');
 const { getParticipantsInfoFromContent } = require('../services/htmlParser');
 const { 
     findHtmlFile, 
-    findImageFiles, 
-    createImageMap, 
-    matchParticipantsWithImages 
+    findImageFiles,
 } = require('../services/fileHandler');
 
 async function handleFolderUpload(req, res) {
@@ -15,6 +13,7 @@ async function handleFolderUpload(req, res) {
         }
         
         const uploadPath = req.uploadPath;
+        const folderId = String(req.uploadId);
         console.log(`Files uploaded to: ${uploadPath}`);
         
         // Find the HTML file
@@ -30,28 +29,60 @@ async function handleFolderUpload(req, res) {
         
         if (participants.length === 0) {
             return res.status(400).json({ 
-                error: 'No valid participants found in the HTML file. Make sure participants have status "Đã hoàn thành"' 
+                error: 'No valid participants found in the HTML file' 
             });
         }
         
-        // Find image files
+        // Create images subfolder to store images
+        const imagesFolder = path.join(uploadPath, 'images');
+        if (!fs.existsSync(imagesFolder)) {
+            fs.mkdirSync(imagesFolder, { recursive: true });
+        }
+        
+        // Find and save image files
         const imageFiles = findImageFiles(req.files);
+        const imageMap = new Map();
         
-        // Create a map of account IDs to image files
-        const imageMap = createImageMap(imageFiles);
+        // Copy images to the images folder
+        imageFiles.forEach(imageFile => {
+            const accountId = path.parse(imageFile.originalname).name;
+            const destPath = path.join(imagesFolder, imageFile.originalname);
+            fs.copyFileSync(imageFile.path, destPath);
+            imageMap.set(accountId, imageFile);
+        });
         
-        // Match participants with their images
-        const participantsWithImages = await matchParticipantsWithImages(participants, imageMap);
+        // Match participants with their images (only for summary, not for full base64)
+        let participantsWithImages = 0;
         
-        // Send back the parsed data
+        for (const participant of participants) {
+            const accountId = participant["Tài khoản"];
+            const imageFile = imageMap.get(accountId);
+            
+            if (imageFile) {
+                participantsWithImages++;
+            }
+        }
+        
+        // Save metadata for later merging
+        const metadata = {
+            folderId: folderId,
+            uploadedAt: new Date().toISOString(),
+            participants: participants,
+            imageCount: imageFiles.length,
+            matchedCount: participantsWithImages
+        };
+        
+        const metadataPath = path.join(uploadPath, 'metadata.json');
+        fs.writeFileSync(metadataPath, JSON.stringify(metadata, null, 2));
+        
+        // Send back minimal response
         res.json({
             success: true,
-            uploadId: req.uploadId,
-            participants: participantsWithImages,
+            folderId: folderId,
             summary: {
                 totalParticipants: participants.length,
-                participantsWithImages: participantsWithImages.filter(p => p.hasImage).length,
-                participantsWithoutImages: participantsWithImages.filter(p => !p.hasImage).length
+                participantsWithImages: participantsWithImages,
+                participantsWithoutImages: participants.length - participantsWithImages
             }
         });
         
