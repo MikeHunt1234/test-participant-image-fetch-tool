@@ -67,25 +67,29 @@ async function mergeExcel(req, res) {
         
         // Load the Excel file
         const excelPath = req.files['excelFile'][0].path;
+        
         const workbook = new ExcelJS.Workbook();
         await workbook.xlsx.readFile(excelPath);
         
         const worksheet = workbook.getWorksheet(1);
         
+        if (!worksheet) {
+            return res.status(400).json({ error: 'No worksheet found' });
+        }
+        
         // Find the folder data
         const folderId = req.body.folderId;
         const folderPath = path.join(__dirname, '../../uploads', folderId);
-        
         const metadataPath = path.join(folderPath, 'metadata.json');
         const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf-8'));
         
-        // Create SBD → Account ID mapping
+        // Create SBD → Account ID mapping from HTML
         const sbdToAccountMap = new Map();
         metadata.participants.forEach(participant => {
             const sbd = participant.SBD;
             const accountId = participant['Tài khoản'];
             if (sbd && accountId) {
-                sbdToAccountMap.set(sbd, accountId);
+                sbdToAccountMap.set(String(sbd).trim(), String(accountId).trim());
             }
         });
         
@@ -98,78 +102,99 @@ async function mergeExcel(req, res) {
             imageFiles.forEach(imageFile => {
                 const accountId = path.parse(imageFile).name;
                 const imagePath = path.join(imagesPath, imageFile);
-                accountToImagePath.set(accountId, imagePath);
+                accountToImagePath.set(String(accountId).trim(), imagePath);
             });
+        }
+        
+        console.log(`Mappings: ${sbdToAccountMap.size} SBD→Account, ${accountToImagePath.size} images`);
+        
+        // Find the column where SBD is located (look for "SBD" in row 1-5)
+        let sbdColumn = 2; // default to column B
+        let dataStartRow = 1;
+        
+        // Search for the header row containing "SBD"
+        for (let rowNum = 1; rowNum <= Math.min(worksheet.rowCount, 10); rowNum++) {
+            const row = worksheet.getRow(rowNum);
+            for (let col = 1; col <= 10; col++) {
+                const cell = row.getCell(col);
+                const value = cell.value ? String(cell.value).toUpperCase() : '';
+                if (value === 'SBD') {
+                    sbdColumn = col;
+                    dataStartRow = rowNum + 1;
+                    console.log(`Found SBD at column ${sbdColumn}, data starts at row ${dataStartRow}`);
+                    break;
+                }
+            }
+            if (dataStartRow > 1) break;
+        }
+        
+        // If SBD column not found, default to column 2 and start from row 2
+        if (dataStartRow === 1) {
+            console.log('SBD column not found, using defaults');
+            dataStartRow = 2;
+            sbdColumn = 2;
+        }
+        
+        
+        const imageColumn = 4; // Column D 
+        try {
+            worksheet.getColumn(imageColumn).width = 25;
+        } catch (e) {
+            console.log('Could not set column width');
         }
         
         let newMatches = 0;
         
-        // Set column D width (in characters)
-        worksheet.getColumn(4).width = 25;
-        
-        // Fixed image dimensions (adjust these values as needed)
-        const imageWidth = 150;  // pixels
-        const imageHeight = 100; // pixels
-        
-        // Data starts at row 5
-        for (let rowNum = 5; rowNum <= worksheet.rowCount; rowNum++) {
-            const row = worksheet.getRow(rowNum);
-            const sbdCell = row.getCell(2);
-            const excelSBD = sbdCell.value ? String(sbdCell.value).trim() : '';
-            
-            if (!excelSBD) continue;
-            
-            const accountId = sbdToAccountMap.get(excelSBD);
-            
-            if (accountId) {
-                const imagePath = accountToImagePath.get(accountId);
+        // Process rows
+        for (let rowNum = dataStartRow; rowNum <= worksheet.rowCount; rowNum++) {
+            try {
+                const row = worksheet.getRow(rowNum);
+                const sbdCell = row.getCell(sbdColumn);
+                let excelSBD = sbdCell ? sbdCell.value : null;
                 
-                if (imagePath && fs.existsSync(imagePath)) {
-                    try {
+                if (!excelSBD) continue;
+                
+                excelSBD = String(excelSBD).trim();
+                if (!excelSBD) continue;
+                
+                const accountId = sbdToAccountMap.get(excelSBD);
+                
+                if (accountId) {
+                    const imagePath = accountToImagePath.get(accountId);
+                    
+                    if (imagePath && fs.existsSync(imagePath)) {
                         const imageBuffer = fs.readFileSync(imagePath);
-                        
                         const imageId = workbook.addImage({
                             buffer: imageBuffer,
                             extension: path.extname(imagePath).substring(1)
                         });
                         
-                        // Add image to cell D (column 4) with fixed dimensions
-                        // Use 'absolute' positioning to prevent stretching
+                        // Add image to the HÌNH ẢNH column
                         worksheet.addImage(imageId, {
-                            tl: { col: 3, row: rowNum - 1, colOff: 10, rowOff: 5 },
-                            ext: { width: imageWidth, height: imageHeight },
+                            tl: { col: imageColumn - 1, row: rowNum - 1, colOff: 10, rowOff: 5 },
+                            ext: { width: 120, height: 100 },
                             editAs: 'absolute'
                         });
                         
-                        // Clear cell text (optional: add a small indicator)
-                        row.getCell(4).value = '';
-                        
-                        // Set row height to fit the image
-                        // Excel row height in points, approximate conversion: 1 point = 1.33 pixels
-                        row.height = Math.max(80, imageHeight / 1.33 + 10);
-                        
+                        row.getCell(imageColumn).value = '';
+                        row.height = 100;
                         newMatches++;
-                        
-                    } catch (imgError) {
-                        console.error(`Error processing image for ${accountId}:`, imgError);
                     }
                 }
+            } catch (rowError) {
+                console.error(`Error processing row ${rowNum}:`, rowError.message);
+                continue;
             }
         }
         
-        // Set header row height
-        worksheet.getRow(4).height = 30;
+        console.log(`Added ${newMatches} images to Excel`);
         
-        // Save the updated workbook
+        // Save and send
         const tempFilePath = path.join(__dirname, '../../uploads', `merged_${Date.now()}.xlsx`);
         await workbook.xlsx.writeFile(tempFilePath);
         
-        console.log(`Added ${newMatches} images to Excel`);
-        
-        // Clean up
         fs.unlink(excelPath, () => {});
         
-        // Send file
         res.download(tempFilePath, 'updated_participants.xlsx', (err) => {
             if (err) console.error('Error sending file:', err);
             setTimeout(() => {
@@ -178,7 +203,7 @@ async function mergeExcel(req, res) {
         });
         
     } catch (error) {
-        console.error('Error merging Excel with images:', error);
+        console.error('Error merging Excel:', error);
         res.status(500).json({ error: 'Error merging Excel: ' + error.message });
     }
 }
