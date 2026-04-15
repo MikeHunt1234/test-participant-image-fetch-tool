@@ -1,8 +1,18 @@
 import { showNotification } from './notifications.js';
 import { getFolderNameFromFiles } from '../utils/helpers.js';
 
-export function initFolderUpload(elements, callbacks) {
-    const { uploadArea, folderInput, loadingDiv } = elements;
+export function initFolderUpload(elements, callbacks, state) {
+    const { uploadArea, folderInput, modeRadios } = elements;
+
+    if (modeRadios && modeRadios.length >= 1) {
+        modeRadios.forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                state.currentMode = e.target.value;
+                showNotification('Mode Changed', state.currentMode === 'image' ? 
+                    'Image embedding mode' : 'Account ID embedding mode', 'info', 2000);
+            });
+        });
+    }
     
     // Click handler
     if (uploadArea) {
@@ -116,6 +126,7 @@ export async function uploadAndMerge(files, state, elements, callbacks) {
         const mergeFormData = new FormData();
         mergeFormData.append('excelFile', state.currentExcelBlob);
         mergeFormData.append('folderId', folderData.folderId);
+        mergeFormData.append('mode', state.currentMode);
         
         const mergeResponse = await fetch('/api/merge-excel', {
             method: 'POST',

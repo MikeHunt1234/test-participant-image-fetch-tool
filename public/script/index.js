@@ -17,7 +17,8 @@ const elements = {
     matchedCountSpan: document.getElementById('matchedCount'),
     missingCountSpan: document.getElementById('missingCount'),
     progressFill: document.getElementById('progressFill'),
-    progressPercent: document.getElementById('progressPercent')
+    progressPercent: document.getElementById('progressPercent'),
+    modeRadios: document.querySelectorAll('input[name="mode"]'),
 };
 
 // State
@@ -27,7 +28,8 @@ const state = {
     matchedCount: 0,
     totalParticipants: 0,
     pendingExcelUpdate: null,
-    uploadedFolders: []
+    uploadedFolders: [],
+    currentMode: 'image',
 };
 
 // Initialize modules
@@ -83,7 +85,7 @@ const callbacks = {
 
 // Initialize upload handlers
 initExcelUpload(elements, callbacks);
-initFolderUpload(elements, callbacks);
+initFolderUpload(elements, callbacks, state);
 
 // Export button handler
 if (elements.exportBtn) {
