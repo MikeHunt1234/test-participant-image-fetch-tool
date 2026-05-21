@@ -8,9 +8,13 @@ export function initUI(elementsObj) {
 }
 
 export function updateStatusBar(state) {
-    const percentage = state.totalParticipants > 0 
+    let displayMatchedCount = Math.min(state.matchedCount, state.totalParticipants);
+    let percentage = state.totalParticipants > 0 
         ? Math.round((state.matchedCount / state.totalParticipants) * 100) 
         : 0;
+
+    // Cap at 100%
+    percentage = Math.min(percentage, 100);
     
     if (elements.excelNameSpan) {
         elements.excelNameSpan.textContent = state.currentExcelName || 'Not loaded';
@@ -19,10 +23,10 @@ export function updateStatusBar(state) {
         elements.totalCountSpan.textContent = state.totalParticipants;
     }
     if (elements.matchedCountSpan) {
-        elements.matchedCountSpan.textContent = state.matchedCount;
+        elements.matchedCountSpan.textContent = displayMatchedCount;
     }
     if (elements.missingCountSpan) {
-        elements.missingCountSpan.textContent = state.totalParticipants - state.matchedCount;
+        elements.missingCountSpan.textContent = state.totalParticipants - displayMatchedCount;
     }
     if (elements.progressFill) {
         elements.progressFill.style.width = `${percentage}%`;
