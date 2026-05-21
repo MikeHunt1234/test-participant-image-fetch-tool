@@ -1,7 +1,7 @@
 import { initNotifications, showNotification } from './modules/notifications.js';
 import { initUI, updateStatusBar, updateExportButton, displayFoldersList } from './modules/ui.js';
 import { initExcelUpload, loadMasterExcel } from './modules/excelUpload.js';
-import { initFolderUpload, uploadAndMerge } from './modules/folderUpload.js';
+import { uploadMultipleFolders, initFolderUpload } from './modules/folderUpload.js';
 
 // DOM Elements
 const elements = {
@@ -29,7 +29,8 @@ const state = {
     totalParticipants: 0,
     pendingExcelUpdate: null,
     uploadedFolders: [],
-    currentMode: 'image',
+    matchedSBDs: new Set(),
+    currentMode: 'account',
 };
 
 // Initialize modules
@@ -66,20 +67,54 @@ const callbacks = {
     // Folder callbacks
     onFolderUpload: (files) => {
         uploadAndMerge(files, state, elements, {
-            onMergeComplete: (blob, newFolder, newMatches) => {
+            onMergeComplete: (blob, newFolder, matchedSBDs = []) => {
                 state.pendingExcelUpdate = blob;
                 state.currentExcelBlob = blob;
                 state.uploadedFolders.push(newFolder);
-                state.matchedCount += newMatches;
+                
+                // Add only NEW unique matches
+                let uniqueNewMatches = 0;
+                matchedSBDs.forEach(sbd => {
+                    if (!state.matchedSBDs.has(sbd)) {
+                        state.matchedSBDs.add(sbd);
+                        uniqueNewMatches++;
+                    }
+                });
+                
+                state.matchedCount = state.matchedSBDs.size;  // Use Set size, not accumulated count
                 
                 updateStatusBar(state);
                 updateExportButton(state, elements.exportBtn);
                 displayFoldersList(elements.foldersListDiv, state.uploadedFolders);
-            },
-            onUploadError: (error) => {
-                console.error('Upload error:', error);
             }
         });
+    },
+
+    onMultipleFoldersUpload: async (folders) => {
+        console.log(`Processing ${folders.length} folders`);
+        
+        // Show which folders are being processed
+        const folderNames = folders.map(f => f.name).join(', ');
+        showNotification('Processing Folders', `Processing ${folders.length} folders: ${folderNames}`, 'info', 3000);
+        
+        try {
+            await uploadMultipleFolders(folders, state, elements, {
+                onProgress: (matchedCount, totalParticipants) => {
+                    updateStatusBar(state);
+                    updateExportButton(state, elements.exportBtn);
+                },
+                onFoldersUpdated: (uploadedFolders) => {
+                    displayFoldersList(elements.foldersListDiv, uploadedFolders);
+                    updateExportButton(state, elements.exportBtn);
+                }
+            });
+            
+            updateStatusBar(state);
+            updateExportButton(state, elements.exportBtn);
+            
+        } catch (error) {
+            console.error('Batch upload failed:', error);
+        }
     }
 };
 
